@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f7f4ef;
+  --card: #fffdf9;
+  --ink: #1d1b18;
+  --muted: #7a736a;
+  --line: #e6e0d6;
+  --accent: #a84b26;
+  --accent-soft: #f3e3d9;
+  --good: #3f6b4a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141210;
+    --card: #1d1a17;
+    --ink: #f1ece4;
+    --muted: #9a9187;
+    --line: #2f2a25;
+    --accent: #e08158;
+    --accent-soft: #3a261c;
+    --good: #8cc29b;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-serif), ui-serif, Georgia, serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .input {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid var(--line);
+    background: var(--card);
+    padding: 0.6rem 0.8rem;
+    font-size: 16px; /* 16px stops iOS zooming on focus */
+    outline: none;
+  }
+  .input:focus {
+    border-color: var(--ink);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--bg);
+    padding: 0.65rem 1.25rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    padding: 0.45rem 0.9rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .chip {
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    padding: 0.35rem 0.8rem;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chip[data-on="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+  .label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 0.35rem;
+  }
+  .card {
+    border-radius: 1.25rem;
+    border: 1px solid var(--line);
+    background: var(--card);
+  }
+}
