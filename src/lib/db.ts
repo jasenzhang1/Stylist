@@ -27,6 +27,9 @@ async function load(): Promise<DB> {
       wardrobe: raw.wardrobe ?? [],
       inspo: raw.inspo ?? [],
       weeks: raw.weeks ?? [],
+      watchlist: raw.watchlist ?? [],
+      radar: raw.radar ?? [],
+      radarScan: raw.radarScan ?? { status: "idle", progress: [] },
     };
     // Background jobs don't survive a server restart; mark them as interrupted.
     for (const it of [...state.db.wardrobe, ...state.db.inspo]) {
@@ -35,8 +38,18 @@ async function load(): Promise<DB> {
     for (const w of state.db.weeks) {
       if (w.status === "working") Object.assign(w, { status: "error", error: "Interrupted — try again." });
     }
+    if (state.db.radarScan.status === "working")
+      Object.assign(state.db.radarScan, { status: "error", error: "Interrupted — scan again." });
   } catch {
-    state.db = { profile: { ...emptyProfile }, wardrobe: [], inspo: [], weeks: [] };
+    state.db = {
+      profile: { ...emptyProfile },
+      wardrobe: [],
+      inspo: [],
+      weeks: [],
+      watchlist: [],
+      radar: [],
+      radarScan: { status: "idle", progress: [] },
+    };
   }
   return state.db;
 }

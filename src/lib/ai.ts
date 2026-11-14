@@ -3,11 +3,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { loadImage } from "./db";
-import type { DB, InspoAnalysis, ItemAnalysis, Profile, WeekRequest, WeekResult } from "./types";
+import type { DB, InspoAnalysis, ItemAnalysis, Profile, RadarType, WeekRequest, WeekResult } from "./types";
 
 // All Claude calls live here.
 //   - analyzeWardrobeItem / analyzeInspo: one image in, structured tags out
 //   - writeStyleDna: a short written summary of the client's taste
+//   - scanRadar: an agentic run with web search for upcoming drops on the watchlist
 //   - planWeek: an agentic run with web search that scouts real products and
 //     builds this week's outfits, finishing with a `publish_week` tool call
 
@@ -323,10 +324,33 @@ Plan my week.`,
     },
   ];
 
+  const data = await runResearchAgent({
+    system: PLANNER_SYSTEM,
+    messages,
+    publish: { tool: publishTool, schema: PublishInput },
+    searches: 20,
+    progress: cb.progress,
+  });
+  return toResult(data, db);
+}
+
+/**
+ * Agent loop shared by weekly planning and the radar: Claude researches with
+ * web search / web fetch, then hands back its result by calling `publish.tool`,
+ * whose input is validated against `publish.schema`.
+ */
+async function runResearchAgent<T>(opts: {
+  system: string;
+  messages: Anthropic.Beta.BetaMessageParam[];
+  publish: { tool: Anthropic.Beta.BetaTool; schema: z.ZodType<T> };
+  searches: number;
+  progress: (line: string) => void;
+}): Promise<T> {
+  const { messages, publish } = opts;
   const tools: Anthropic.Beta.BetaToolUnion[] = [
-    { type: "web_search_20260209", name: "web_search", max_uses: 20 },
+    { type: "web_search_20260209", name: "web_search", max_uses: opts.searches },
     { type: "web_fetch_20260209", name: "web_fetch", max_uses: 15 },
-    publishTool,
+    publish.tool,
   ];
 
   let nudged = false;
@@ -337,15 +361,15 @@ Plan my week.`,
       thinking: { type: "adaptive" },
       output_config: { effort: "high" },
       ...FALLBACK,
-      system: PLANNER_SYSTEM,
+      system: opts.system,
       tools,
       messages,
     });
     stream.on("contentBlock", (block) => {
       if (block.type === "server_tool_use") {
         const input = block.input as { query?: string; url?: string };
-        if (block.name === "web_search" && input.query) cb.progress(`Searching: ${input.query}`);
-        if (block.name === "web_fetch" && input.url) cb.progress(`Reading: ${input.url}`);
+        if (block.name === "web_search" && input.query) opts.progress(`Searching: ${input.query}`);
+        if (block.name === "web_fetch" && input.url) opts.progress(`Reading: ${input.url}`);
       }
     });
     const msg = await stream.finalMessage();
@@ -353,21 +377,21 @@ Plan my week.`,
     messages.push({ role: "assistant", content: msg.content });
 
     if (msg.stop_reason === "pause_turn") continue;
-    if (msg.stop_reason === "max_tokens") throw new Error("The stylist ran out of room. Try again.");
+    if (msg.stop_reason === "max_tokens") throw new Error("Claude ran out of room. Try again.");
 
     const call = msg.content.find(
-      (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use" && b.name === "publish_week",
+      (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use" && b.name === publish.tool.name,
     );
     if (!call) {
-      if (nudged) throw new Error("The stylist finished without publishing a plan. Try again.");
+      if (nudged) throw new Error("Claude finished without publishing a result. Try again.");
       nudged = true;
-      messages.push({ role: "user", content: "Please call publish_week now with your plan." });
+      messages.push({ role: "user", content: `Please call ${publish.tool.name} now with your result.` });
       continue;
     }
 
-    const parsed = PublishInput.safeParse(call.input);
+    const parsed = publish.schema.safeParse(call.input);
     if (!parsed.success) {
-      cb.progress("Fixing up the plan format…");
+      opts.progress("Tidying up the results…");
       messages.push({
         role: "user",
         content: [
@@ -375,15 +399,15 @@ Plan my week.`,
             type: "tool_result",
             tool_use_id: call.id,
             is_error: true,
-            content: `Invalid input: ${parsed.error.message}. Call publish_week again with corrected input.`,
+            content: `Invalid input: ${parsed.error.message}. Call ${publish.tool.name} again with corrected input.`,
           },
         ],
       });
       continue;
     }
-    return toResult(parsed.data, db);
+    return parsed.data;
   }
-  throw new Error("The stylist took too many steps. Try again.");
+  throw new Error("Claude took too many steps. Try again.");
 }
 
 function toResult(input: z.infer<typeof PublishInput>, db: DB): WeekResult {
@@ -424,4 +448,111 @@ function toResult(input: z.infer<typeof PublishInput>, db: DB): WeekResult {
       productIds: o.productRefs.map((r) => refToId.get(r)).filter((x): x is string => !!x),
     })),
   };
+}
+
+// ---------------------------------------------------------------- radar
+
+const RADAR_TYPES = ["drop", "restock", "collab", "sale", "release", "event"] as const satisfies readonly RadarType[];
+
+const RadarInput = z.object({
+  items: z
+    .array(
+      z.object({
+        title: z.string().describe('Specific, e.g. "Salomon XT-6 in Vanilla Ice restock"'),
+        brand: z.string(),
+        type: z.enum(RADAR_TYPES),
+        date: z.string().nullable().describe("YYYY-MM-DD if a specific date is known, else null"),
+        time: z.string().describe('Release time with timezone if known, e.g. "10am ET", else ""'),
+        dateText: z.string().describe('The timing as reported, e.g. "Nov 21", "late November", "Black Friday weekend"'),
+        url: z.string().describe("Source page URL exactly as found: the store's drop page, a release calendar or a news article"),
+        summary: z.string().describe("1–2 sentences: what is happening, where and how to get it"),
+        why: z.string().describe("1 sentence: why this client in particular should care"),
+        price: z.string().describe('Retail price or discount if known, e.g. "$190", "30% off sitewide", else ""'),
+        watchId: z.string().nullable().describe("The watchlist id this relates to, or null if it's your own suggestion"),
+        imageUrl: z.string().nullable(),
+      }),
+    )
+    .describe("Upcoming and very recent items, most time-sensitive first"),
+});
+
+export type RadarFinding = z.infer<typeof RadarInput>["items"][number];
+
+const radarTool: Anthropic.Beta.BetaTool = {
+  name: "publish_radar",
+  description: "Publish what you found for the client's radar. Call this exactly once, at the end of your research.",
+  input_schema: z.toJSONSchema(RadarInput) as Anthropic.Beta.BetaTool.InputSchema,
+};
+
+const RADAR_SYSTEM = `You are a personal stylist keeping one client ahead of time-sensitive fashion news: product drops, restocks, collaborations, new releases, sales and sample sales, and launch events.
+
+Your job this run:
+1. For every entry on the client's watchlist, search for anything upcoming or that happened in the last few days: release calendars, the brand's own news or launch pages, raffle and drop announcements, restock alerts, sale announcements, credible fashion and sneaker news.
+2. Add a few items of your own (watchId null) that clearly fit their Style DNA, budget and the stores they like, if you find good ones. Keep these to about a third of the list at most.
+3. Call publish_radar with the results.
+
+Rules:
+- Only report things you found evidence for during this run, with the URL you found it at. Never invent dates, prices or releases.
+- Prefer exact dates. If only a rough window is known, set date to null and describe it in dateText.
+- Skip anything that ended more than 3 days ago. Skip rumors unless they come from a credible source, and say so in the summary.
+- If something on "Already on the radar" has changed (new date, price, sold out), report it again with the same URL and the new facts.
+- Be specific about how to get it: online at a set time, raffle, in store only, app exclusive.
+- Respect stores to avoid and things they never wear.
+
+Be efficient: roughly 2 searches per watchlist entry, plus a few for your own suggestions.`;
+
+export async function scanRadar(db: DB, progress: (line: string) => void): Promise<RadarFinding[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  const watch = db.watchlist.length
+    ? db.watchlist
+        .map((w) => `[${w.id}] ${w.kind === "store" ? "Store/brand" : "Item"}: ${w.name}${w.notes ? ` (${w.notes})` : ""}`)
+        .join("\n")
+    : "(empty: suggest things based on their taste and favorite stores)";
+  const known = db.radar
+    .filter((r) => r.status !== "dismissed" && (!r.date || r.date >= today))
+    .map((r) => `- ${r.title} (${r.date ?? r.dateText}) ${r.url}`)
+    .join("\n");
+  const dismissed = db.radar
+    .filter((r) => r.status === "dismissed")
+    .slice(-30)
+    .map((r) => `- ${r.title}`)
+    .join("\n");
+
+  const findings = await runResearchAgent({
+    system: RADAR_SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content: `Today is ${today}.
+
+## Client profile
+${profileText(db.profile)}
+## Style DNA
+${db.profile.styleDna || "(not written yet)"}
+
+## Watchlist
+${watch}
+
+## Already on the radar
+${known || "(nothing yet)"}
+
+## Not interested (they dismissed these)
+${dismissed || "(none)"}
+
+What should be on my radar?`,
+      },
+    ],
+    publish: { tool: radarTool, schema: RadarInput },
+    searches: Math.min(30, 6 + db.watchlist.length * 2),
+    progress,
+  });
+
+  const ids = new Set(db.watchlist.map((w) => w.id));
+  return findings.items
+    .filter((i) => /^https?:\/\//.test(i.url))
+    .map((i) => ({
+      ...i,
+      date: i.date && /^\d{4}-\d{2}-\d{2}$/.test(i.date) ? i.date : null,
+      watchId: i.watchId && ids.has(i.watchId) ? i.watchId : null,
+      imageUrl: i.imageUrl && /^https?:\/\//.test(i.imageUrl) ? i.imageUrl : null,
+    }));
 }

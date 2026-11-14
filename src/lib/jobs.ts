@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { analyzeInspo, analyzeWardrobeItem, planWeek, writeStyleDna } from "./ai";
-import { read, update } from "./db";
+import { analyzeInspo, analyzeWardrobeItem, planWeek, scanRadar, writeStyleDna } from "./ai";
+import { newId, read, update } from "./db";
 import { findProductImage } from "./og";
 import type { WeekRequest } from "./types";
 
@@ -106,6 +106,58 @@ export function startWeek(weekId: string, req: WeekRequest) {
         const w = d.weeks.find((x) => x.id === weekId);
         if (w) Object.assign(w, { status: "error", error: errMsg(e) });
       });
+    }
+  })();
+}
+
+// ---------------------------------------------------------------- radar
+
+const radarKey = (r: { url: string; title: string; brand: string }) =>
+  r.url.replace(/[?#].*$/, "").replace(/\/$/, "").toLowerCase() + "|" + `${r.brand} ${r.title}`.toLowerCase().replace(/\W+/g, " ").trim();
+const urlKey = (u: string) => u.replace(/[?#].*$/, "").replace(/\/$/, "").toLowerCase();
+
+export function startRadarScan() {
+  const log = (line: string) => update((db) => void db.radarScan.progress.push(line));
+
+  void (async () => {
+    try {
+      let db = await read();
+      if (dnaIsStale(db) && (db.inspo.length || db.wardrobe.length)) {
+        await log("Updating your Style DNA…");
+        await refreshStyleDna();
+        db = await read();
+      }
+      await log("Checking release calendars and news…");
+      const findings = await scanRadar(db, (l) => void log(l));
+
+      await log("Grabbing photos…");
+      await Promise.all(
+        findings.map(async (f) => {
+          if (!f.imageUrl) f.imageUrl = await findProductImage(f.url);
+        }),
+      );
+
+      const now = new Date().toISOString();
+      await update((d) => {
+        for (const f of findings) {
+          // Same source page (or same brand + title) = an update to an existing item.
+          const existing =
+            d.radar.find((r) => urlKey(r.url) === urlKey(f.url) && radarKey(r) === radarKey(f)) ??
+            d.radar.find((r) => urlKey(r.url) === urlKey(f.url) && r.brand.toLowerCase() === f.brand.toLowerCase());
+          if (existing) {
+            Object.assign(existing, { ...f, imageUrl: f.imageUrl ?? existing.imageUrl, updatedAt: now });
+          } else {
+            d.radar.push({ ...f, id: newId(), foundAt: now, updatedAt: now, status: "new" });
+          }
+        }
+        // Keep the file small: forget dismissed or long-past items after 60 days.
+        const cutoff = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+        d.radar = d.radar.filter((r) => r.status === "saved" || (r.date ?? r.updatedAt.slice(0, 10)) >= cutoff);
+        Object.assign(d.radarScan, { status: "idle", error: undefined, lastScanAt: now });
+      });
+    } catch (e) {
+      console.error("radar scan failed", e);
+      await update((d) => Object.assign(d.radarScan, { status: "error", error: errMsg(e) }));
     }
   })();
 }

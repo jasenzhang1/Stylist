@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import RadarCard from "@/components/RadarCard";
 import { api, imgSrc, money } from "@/lib/client";
+import { groupOf, sortRadar } from "@/lib/radar";
 import { usePoll } from "@/lib/usePoll";
-import type { FeedbackValue, InspoItem, Product, Profile, WardrobeItem, Week, WeekRequest } from "@/lib/types";
+import type { FeedbackValue, InspoItem, Product, Profile, RadarItem, WardrobeItem, Week, WeekRequest } from "@/lib/types";
 
 type WeekSummary = Pick<Week, "id" | "createdAt" | "request" | "status"> & { theme?: string };
 
@@ -34,6 +36,7 @@ export default function WeekPage() {
   const [inspo, setInspo] = useState<InspoItem[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [planning, setPlanning] = useState(false);
+  const [radar, setRadar] = useState<RadarItem[]>([]);
 
   useEffect(() => {
     api<WeekSummary[]>("/api/weeks").then(setWeeks, () => {});
@@ -42,6 +45,7 @@ export default function WeekPage() {
     api<WardrobeItem[]>("/api/wardrobe").then(setWardrobe, () => {});
     api<InspoItem[]>("/api/inspo").then(setInspo, () => {});
     api<Profile>("/api/profile").then(setProfile, () => {});
+    api<{ items: RadarItem[] }>("/api/radar").then((d) => setRadar(d.items), () => {});
   }, []);
 
   if (week === undefined || !profile) return <p className="text-muted">Loading…</p>;
@@ -82,6 +86,8 @@ export default function WeekPage() {
           </div>
         </section>
       )}
+
+      <RadarStrip items={radar} />
 
       {showForm ? (
         <PlanForm
@@ -495,5 +501,27 @@ function ProductCard({
         </div>
       </div>
     </article>
+  );
+}
+
+// ------------------------------------------------------------------ radar strip
+
+function RadarStrip({ items }: { items: RadarItem[] }) {
+  const soon = sortRadar(items.filter((r) => r.status !== "dismissed" && groupOf(r) === "soon")).slice(0, 3);
+  if (!soon.length) return null;
+  return (
+    <section className="space-y-3">
+      <div className="flex items-end justify-between">
+        <h2 className="font-display text-3xl">On your radar this week</h2>
+        <Link href="/radar" className="text-sm text-muted underline">
+          See all
+        </Link>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {soon.map((r) => (
+          <RadarCard key={r.id} item={r} compact />
+        ))}
+      </div>
+    </section>
   );
 }

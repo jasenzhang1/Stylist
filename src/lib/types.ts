@@ -135,9 +135,50 @@ export interface Week {
   feedback: Record<string, FeedbackValue>; // productId -> value
 }
 
+// ---------------------------------------------------------------- radar
+
+export interface WatchEntry {
+  id: string;
+  name: string; // "Kith", "Salomon XT-6", "Uniqlo U"
+  kind: "store" | "item";
+  notes: string; // e.g. "only in black, size 10"
+  createdAt: string;
+}
+
+export type RadarType = "drop" | "restock" | "collab" | "sale" | "release" | "event";
+
+export interface RadarItem {
+  id: string;
+  title: string;
+  brand: string;
+  type: RadarType;
+  date: string | null; // YYYY-MM-DD when known
+  time: string; // free text, e.g. "10am ET"; "" when unknown
+  dateText: string; // as reported, e.g. "late November", "Black Friday"
+  url: string;
+  summary: string;
+  why: string; // why it matters to this client
+  price: string; // free text, "" if unknown
+  watchId: string | null; // which watchlist entry this came from; null = suggested
+  imageUrl: string | null;
+  foundAt: string;
+  updatedAt: string;
+  status: "new" | "saved" | "dismissed";
+}
+
+export interface RadarScan {
+  status: "idle" | "working" | "error";
+  progress: string[];
+  error?: string;
+  lastScanAt?: string;
+}
+
 export interface DB {
   profile: Profile;
   wardrobe: WardrobeItem[];
   inspo: InspoItem[];
   weeks: Week[];
+  watchlist: WatchEntry[];
+  radar: RadarItem[];
+  radarScan: RadarScan;
 }
