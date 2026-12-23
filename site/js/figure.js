@@ -90,8 +90,13 @@ function figure(L,skin){
   <g font-size="17" fill="currentColor">${labs}</g></svg>`;
 }
 // stand-in picture for closet items saved without a photo
-function icon(cat,hex){
+function icon(cat,hex,name=''){ // name picks a closer drawing than the category alone
   const m={Tops:['tee','56 96 188 222'],Knitwear:['knit','50 96 200 244'],Outerwear:['coat','46 90 208 400'],Bottoms:['straight','70 274 160 304'],Dresses:['dress','56 96 188 398'],Shoes:['sneaker','84 540 132 66']};
-  if(cat==='Accessories')return `<svg viewBox="190 310 100 150" aria-hidden="true">${accessory('tote',hex)}</svg>`;
-  const [k,v]=m[cat]||m.Tops;return `<svg viewBox="${v}" aria-hidden="true" style="--sk:transparent">${garment(k,hex)}</svg>`;
+  const J='46 86 208 262',B='70 274 160 304',F='84 520 132 84',by={
+   Tops:[[/hood|sweat|fleece/i,'sweat','50 96 200 244'],[/polo|rugby/i,'polo','56 96 188 222'],[/shirt/i,'shirt','50 96 200 244']],
+   Outerwear:[[/puffer|down|parka/i,'puffer',J],[/trench/i,'trench','46 90 208 390'],[/blazer|suit/i,'blazer',J],[/leather|biker/i,'leather',J],[/shell|rain|anorak|windbreaker/i,'shell',J],[/jacket|bomber|chore|overshirt|varsity|fleece/i,'overshirt',J]],
+   Bottoms:[[/short/i,'shorts','70 274 160 170'],[/skirt/i,'skirt','60 274 180 236'],[/jean|denim/i,'jeans',B],[/wide|baggy/i,'wide',B],[/track|sweat|jogger/i,'jogger',B]],
+   Shoes:[[/boot/i,'boot',F],[/loafer/i,'loafer',F],[/sandal|slide/i,'sandal',F],[/heel|pump/i,'heel',F],[/derby|oxford|brogue/i,'derby',F]]}[cat];
+  if(cat==='Accessories'){const a=[[/beanie|knit hat/i,'beanie','110 8 80 56'],[/cap|hat/i,'cap','110 12 80 54'],[/scarf/i,'scarf','96 90 108 190'],[/glasses|shades/i,'glasses','118 46 64 34'],[/belt/i,'belt','96 268 108 50'],[/watch/i,'watch','50 304 50 38'],[/tie\b/i,'tie','124 116 52 140'],[/clutch|pouch|wallet/i,'clutch','200 326 70 50'],[/necklace|chain/i,'necklace','124 98 52 40'],[/glove/i,'gloves','46 312 208 50'],[/./,'tote','190 310 100 150']].find(x=>x[0].test(name||'x'));return `<svg viewBox="${a[2]}" aria-hidden="true">${accessory(a[1],hex)}</svg>`}
+  const hit=(cat==='Tops'&&/t-?shirt|tee\b/i.test(name))?null:list(by).find(x=>x[0].test(name)),[k,v]=hit?[hit[1],hit[2]]:m[cat]||m.Tops;return `<svg viewBox="${v}" aria-hidden="true" style="--sk:transparent">${garment(k,hex)}</svg>`;
 }
