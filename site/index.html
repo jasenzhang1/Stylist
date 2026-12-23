@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Stylist</title>
+<meta name="claude:search" content="Stylist is a personal styling app. Pick a season and occasion for a drawn outfit with accessories, catalog a wardrobe from photos that Claude identifies, follow brands and drops, and work out your color season, skincare routine and best haircut with a try-on over your own selfie. Bold color fields and fashion-magazine lettering. Also: wardrobe tracker, virtual closet, personal color analysis, hair try-on.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<header class="top"><a class="mark" href="#today">Stylist</a>
+<nav class="scroll" aria-label="Pages"><a href="#today">Outfits</a><a href="#closet">Closet</a><a href="#radar">Radar</a><a href="#color">Color</a><a href="#skin">Skin</a><a href="#hair">Hair</a></nav></header>
+<main>
+
+<section class="page" id="p-today">
+ <div class="band field" id="stage"><div class="wrap split">
+  <div><h1 id="lookTitle">What to wear</h1>
+   <div class="chips" id="seasons" role="group" aria-label="Season"></div>
+   <div class="chips" id="occs" role="group" aria-label="Occasion"></div>
+   <p class="lead" id="lookWhy"></p>
+   <h3>Finish it with</h3><p id="lookAcc"></p>
+   <div class="row"><label for="temp">Outside it’s <b id="tempOut"></b></label><input type="range" id="temp" min="-15" max="38"><button class="ghost sm" id="unit" type="button">°C</button></div>
+   <p class="small" id="layers"></p>
+   <div class="row"><span class="small">Draw outfits as</span><div class="seg" id="lean" role="group" aria-label="Outfit style"></div></div>
+  </div><div id="figure"></div></div></div>
+ <div class="band"><div class="wrap">
+  <div class="head"><h2>From your own closet</h2><button id="dress" type="button">Dress me from my closet</button></div>
+  <p id="dressNote">Three outfits built only from clothes you own, for the season, occasion and temperature set above.</p>
+  <div class="grid looks" id="picks"></div><div id="savedLooks"></div></div></div>
+ <div class="band tint"><div class="wrap two">
+  <div><h2>Accessories by occasion</h2><div id="accs"></div></div>
+  <div><h2>Ask your stylist</h2><p>Knows your closet, colors and hair once you’ve filled them in. Attach a photo of what you’re wearing for a straight answer.</p>
+   <div id="chat" aria-live="polite"></div>
+   <form id="ask"><textarea id="askText" rows="3" placeholder="Can I wear brown shoes with black trousers?" aria-label="Your question"></textarea>
+   <div class="row"><button id="askGo">Ask</button><label class="btn ghost" for="askPhoto">Attach outfit photo</label><input class="vh" type="file" id="askPhoto" accept="image/*"><span class="small" id="askName"></span></div></form></div>
+ </div></div>
+</section>
+
+<section class="page" id="p-closet" hidden>
+ <div class="band field lilac"><div class="wrap split">
+  <div><h1>Photograph it. I’ll work out what it is.</h1><p class="lead">One garment per photo, or a whole pile at once. Add a hint if you have one, such as “I think the grey one is Uniqlo”.</p>
+   <p class="small">A visible label, tag or logo makes the brand certain. Without one you’ll get a best guess, marked as a guess.</p></div>
+  <form class="drop" id="add"><label for="files" class="dropzone"><b>Choose or take photos</b><span>or drop them here</span></label><input class="vh" type="file" id="files" accept="image/*" multiple>
+   <div id="queue" class="thumbs"></div><label for="clue">Any clues?</label><textarea id="clue" rows="2" placeholder="Uniqlo, bought in Tokyo, maybe merino"></textarea>
+   <div class="row"><button id="identify">Identify these</button><button class="ghost" type="button" id="manual">Add by hand</button></div></form></div></div>
+ <div class="band" id="reviewBand" hidden><div class="wrap"><div class="head"><h2>Check these before they go in</h2><button id="saveAll" type="button">Add all to closet</button></div><div class="grid review" id="review"></div></div></div>
+ <div class="band"><div class="wrap"><div class="head"><h2 id="closetTitle">Your closet</h2><input type="search" id="q" placeholder="Search color, brand, fabric" aria-label="Search closet"></div>
+  <div class="chips" id="cats" role="group" aria-label="Category"></div><div class="grid items" id="items"></div></div></div>
+ <div class="band tint"><div class="wrap"><div class="head"><h2>What’s missing</h2><button id="audit" type="button">Audit my closet</button></div><div id="stats"></div><div id="auditOut"></div></div></div>
+</section>
+
+<section class="page" id="p-radar" hidden>
+ <div class="band field red"><div class="wrap"><div class="head"><h1>What people are wearing</h1><button id="refresh" type="button">Search for what’s new</button></div>
+  <p class="small" id="radarNote"></p><div class="chips" id="radarLean" role="group" aria-label="Show trends for"></div><div class="trends" id="trends"></div></div></div>
+ <div class="band"><div class="wrap two"><div><h2>Dropping soon</h2><div id="drops"></div><div id="brands"></div></div>
+  <div><h2>Following</h2><p>A brand, a collab, or one exact item you’re waiting on.</p>
+   <form id="follow" class="row"><input id="followName" placeholder="New Balance 1906R" aria-label="Brand or item to follow"><button>Follow</button></form><div class="chips" id="suggest"></div><div id="follows"></div></div></div></div>
+</section>
+
+<section class="page" id="p-color" hidden>
+ <div class="band" id="drapeBand"><div class="wrap split">
+  <div class="mirror" id="mirror"></div>
+  <div><h1 id="toneTitle">Warm or cool?</h1><p class="lead" id="toneText">Tap a pair of drapes and watch the face, not the fabric. The right one evens your skin. The wrong one makes shadows louder.</p>
+   <div id="drapes" class="drapes"></div><div class="selfie"></div>
+   <div class="row"><button id="toneGo" type="button">Analyze my coloring</button></div><p class="small" id="measure"></p></div></div></div>
+ <div class="band"><div class="wrap two"><div><h2>Quick test, no photo</h2><form id="toneQuiz"></form></div><div id="palette"></div></div></div>
+ <div class="band tint"><div class="wrap split"><div><h2>Color theory, applied</h2><p>Pick the garment you’re starting from. The wheel finds what goes with it, then checks your closet.</p>
+  <div class="chips" id="harm" role="group" aria-label="Harmony"></div><div id="wheel"></div></div><div id="combo"></div></div></div>
+</section>
+
+<section class="page" id="p-skin" hidden>
+ <div class="band field peach"><div class="wrap split"><div><h1>A skin check, Seoul clinic style</h1><p class="lead">Zone by zone, then a routine. A camera can see redness, texture, marks and shine. Oil and hydration come from your answers, since a photo can’t measure them.</p>
+   <div class="selfie"></div><p class="small">Best photo: bare face, near a window, no flash, no filter.</p></div><div id="zones"></div></div></div>
+ <div class="band"><div class="wrap two"><div><h2>How your skin behaves</h2><form id="skinQuiz"></form><div class="row"><button id="skinGo" type="button">Assess my skin</button></div></div><div id="skinOut"></div></div></div>
+ <div class="band tint"><div class="wrap"><h2>Your routine</h2><div id="routine"></div><p class="small">This is cosmetic guidance, not a diagnosis. See a dermatologist about a mole that changes, a sore that won’t heal, or acne that hurts or scars.</p></div></div>
+</section>
+
+<section class="page" id="p-hair" hidden>
+ <div class="band field teal"><div class="wrap split"><div><div id="tryon"></div></div>
+  <div><h1 id="cutName"></h1><div id="cutInfo"></div><div class="swatches" id="hairCols" role="group" aria-label="Hair color"></div>
+   <div class="selfie"></div><div class="row"><button id="hairGo" type="button">Which cuts suit me?</button></div></div></div></div>
+ <div class="band"><div class="wrap"><div class="head"><h2>Every cut, ranked for you</h2></div><form id="hairQuiz" class="row"></form><p class="small" id="rankNote"></p><div class="grid cuts" id="cuts"></div></div></div>
+</section>
+</main>
+<footer class="band"><div class="wrap"><p class="small" id="saveNote">Loading your saved data.</p><p class="small">Selfies stay on this page until you close it and are sent to Claude only when you press an analyze button. They are never saved. Closet photos are saved with your closet.</p></div></footer>
+<dialog id="editor"><form id="editForm" method="dialog"></form></dialog>
+<div id="toast" role="status"></div>
+<script src="js/data.js"></script><script src="js/figure.js"></script><script src="js/hair.js"></script><script src="js/core.js"></script><script src="js/app.js"></script>
+</body></html>
