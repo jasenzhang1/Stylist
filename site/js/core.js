@@ -10,8 +10,9 @@ const niceDate=s=>{const [y,m,d]=String(s).slice(0,10).split('-').map(Number);re
 let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),5200)};
 
 // ---- storage: private per-person docs in the artifact db, or localStorage when there is none
-const DB={ // docs: basics color skin hair radar. lists: closet follows looks skinlog
-  docs:{},lists:{closet:{},follows:{},looks:{},skinlog:{}},mode:'loading',db:null,id:null,assets:null,subs:[],
+const DB={ // docs: basics color skin hair radar. lists: closet follows looks skinlog learned
+  // shared: lessons (written by the scheduled brand-lesson agent) and lessonqueue (brands it should cover next)
+  docs:{},lists:{closet:{},follows:{},looks:{},skinlog:{},learned:{}},shared:{lessons:{},lessonqueue:{}},mode:'loading',db:null,id:null,assets:null,subs:[],
   onChange(f){this.subs.push(f)}, emit(k){this.subs.forEach(f=>f(k))},
   local(){try{const s=JSON.parse(localStorage.getItem('stylist')||'{}');Object.assign(this.docs,s.docs);for(const k in this.lists)Object.assign(this.lists[k],(s.lists||{})[k])}catch{}this.mode='local';this.emit('all')},
   saveLocal(){try{localStorage.setItem('stylist',JSON.stringify({docs:this.docs,lists:this.lists}));return true}catch{toast('This browser is out of space, so that was not saved.');return false}},
@@ -29,6 +30,7 @@ const DB={ // docs: basics color skin hair radar. lists: closet follows looks sk
       const take=(snap,o)=>{for(const k in o)delete o[k];snap.docs.forEach(d=>o[d.id]=d.data())};
       db.collection(base).onSnapshot(s=>{take(s,this.docs);if(!s.metadata.fromCache||seen.has('docs'))got('docs')},bad);
       for(const k in this.lists)db.collection(base+'/lists/'+k).onSnapshot(s=>{take(s,this.lists[k]);if(!s.metadata.fromCache||seen.has(k))got(k)},bad);
+      for(const k in this.shared)db.collection(k).onSnapshot(s=>{take(s,this.shared[k]);this.emit('lessons')},()=>{this.sharedDown=true;this.emit('lessons')});
     }catch{clearTimeout(slow);this.local()}
   },
   ready(){if(this.mode==='cloud'||this.mode==='local')return true;toast(this.mode==='error'?'Saved data can’t be reached. Reload and try again.':'Still loading your saved data. Try again in a moment.');return false},
@@ -42,6 +44,7 @@ const DB={ // docs: basics color skin hair radar. lists: closet follows looks sk
   setDoc(k,v){return this.write(`data/users/${this.id}/${k}`,this.docs,k,v)},
   put(l,id,v){return this.write(`data/users/${this.id}/lists/${l}/${id}`,this.lists[l],id,v)},
   del(l,id){return this.write(`data/users/${this.id}/lists/${l}/${id}`,this.lists[l],id,null)},
+  queue(id,v){if(this.mode==='local'){toast('Requests need the saved version, open in Claude.');return false}return this.write('lessonqueue/'+id,this.shared.lessonqueue,id,v)},
   all(l){return Object.entries(this.lists[l]).map(([id,v])=>({...v,id}))},
   async photo(blob){ // -> value for item.photo
     if(this.assets){const r=await this.assets.upload(blob);return r.id}

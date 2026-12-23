@@ -9,7 +9,7 @@ const skinHex=()=>clampHex(D('color').skinHex,'#d9a683');
 const leanWord=()=>S.lean==='men'?'menswear':S.lean==='women'?'womenswear':'any style';
 
 // ---------- pages
-const PAGES=['today','closet','radar','color','skin','hair'];
+const PAGES=['today','closet','radar','lessons','color','skin','hair'];
 function route(){const h=location.hash.slice(1),p=PAGES.includes(h)?h:'today';PAGES.forEach(x=>$('#p-'+x).hidden=x!==p);$$('nav a').forEach(a=>{const on=a.hash==='#'+p;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(on)a.scrollIntoView({block:'nearest',inline:'nearest'})});scrollTo(0,0)}
 addEventListener('hashchange',route);
 
@@ -139,6 +139,30 @@ $('#follows').onclick=async e=>{const u=e.target.closest('[data-unf]'),c=e.targe
   if(c&&canSearch())busy(c,'Searching…',async()=>{const id=c.dataset.check,f=DB.lists.follows[id];const r=await AI.sample.json(`Search the web for the latest fashion news about ${JSON.stringify(f.name)} as of ${today()}: new releases, upcoming drops, restocks, collaborations, price changes, notable sales. Last 60 days and upcoming only. Only include what a source you found supports. Reply with only a JSON array, newest first, max 5: [{"when":"short date","what":"one sentence","url":"https","src":"publication"}]. Empty array if nothing.`,{webSearch:true,cache:false});
    const news=list(r).slice(0,5).map(n=>({when:String(n.when||''),what:String(n.what||''),url:https(n.url),src:String(n.src||'')})).filter(n=>n.what&&n.url);await DB.put('follows',id,{...f,news,checked:today()});drawFollows()})};
 
+// ---------- brand lessons
+const lessons=()=>Object.entries(DB.shared.lessons).map(([id,v])=>({...v,id})).filter(l=>l.brand).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id.localeCompare(a.id));
+const same=(a,b)=>{const n=s=>String(s||'').normalize('NFD').replace(/[^a-z0-9]/gi,'').toLowerCase();return !!n(a)&&n(a)===n(b)};
+function drawLesson(){const all=lessons(),l=all.find(x=>x.id===S.lesson)||all[0];
+  const q=Object.entries(DB.shared.lessonqueue).map(([id,v])=>({...v,id})).sort((a,b)=>(a.added||'').localeCompare(b.added||''));
+  $('#queueList').innerHTML=q.map(x=>`<div class="fol"><div class="head"><b>${esc(x.brand)}</b><button type="button" class="link" data-unq="${esc(x.id)}">Remove</button></div></div>`).join('')||'<p class="small">No requests, so the next brand is a surprise.</p>';
+  const s=$('#lessonQ').value.toLowerCase().trim(),read=all.filter(x=>DB.lists.learned[x.id]).length;$('#logTitle').textContent=all.length?`Lesson log, ${read} of ${all.length} read`:'Lesson log';
+  $('#lessonLog').innerHTML=all.filter(x=>!s||[x.brand,x.hook,x.founder,x.place].join(' ').toLowerCase().includes(s)).map(x=>`<button type="button" class="item look" data-lesson="${esc(x.id)}" ${l&&x.id===l.id?'aria-current="true"':''}><span>${niceDate(x.date)}${DB.lists.learned[x.id]?', read':''}</span><b class="brandname">${esc(x.brand)}</b>${esc(x.hook)}</button>`).join('')||`<div class="empty">${all.length?'No lesson matches that.':'Every lesson lands here and stays.'}</div>`;
+  if(!l){$('#lesson').innerHTML=`<h1>One brand, every other day</h1><p class="lead">${DB.mode==='local'?'Lessons load in the version open in Claude.':DB.sharedDown?'Lessons can’t be reached right now. Reload to try again.':'The first lesson hasn’t arrived yet.'}</p>`;$('#lessonMore').innerHTML='<h2>What a lesson covers</h2><p>Where the brand came from, the turning points, the three pieces that explain it, how to wear it, and one question to see if it stuck.</p>';return}
+  const mine=closet().filter(i=>same(i.brand,l.brand)),done=DB.lists.learned[l.id],z=l.quiz||{},opts=list(z.options).slice(0,4),ans=num(z.answer,0,opts.length-1,0),fol=DB.all('follows').some(f=>same(f.name,l.brand));
+  $('#lesson').innerHTML=`<p>${niceDate(l.date)}</p><h1 class="bigbrand">${esc(l.brand)}</h1><div class="split" style="align-items:start"><div><p class="lead"><b>${esc(l.hook)}</b></p><p>${esc([l.founded&&'Started '+l.founded,l.place,l.founder&&'by '+l.founder].filter(Boolean).join(', '))}.</p>${list(l.story).map(p=>`<p>${esc(p)}</p>`).join('')}</div>
+   <div><h3 style="margin-top:0">Know it by these</h3><div class="sigs">${list(l.signatures).slice(0,3).map(g=>`<div><div class="sig">${icon(CATS.includes(g.cat)?g.cat:'Tops',clampHex(g.hex,'#22304f'))}</div><b>${esc(g.name)}</b><p class="small">${esc(g.why)}</p></div>`).join('')}</div>
+   <h3>Turning points</h3><ol class="time">${list(l.timeline).slice(0,7).map(t=>`<li><b>${esc(t.year)}</b><span>${esc(t.what)}</span></li>`).join('')}</ol></div></div>`;
+  $('#lessonMore').innerHTML=`<h2>Take it with you</h2><p>${esc(l.takeaway)}</p><p><b>Wear it:</b> ${esc(l.wear)}</p>${l.price?`<p><b>What it costs:</b> ${esc(l.price)}</p>`:''}${list(l.similar).length?`<p><b>If you like it, look at:</b> ${esc(list(l.similar).join(', '))}</p>`:''}<p><b>In your closet:</b> ${mine.length?mine.map(i=>esc(i.name)).join(', '):'nothing from them yet'}.</p>
+   ${opts.length?`<h3>Did it stick?</h3><p>${esc(z.q)}</p><div class="chips">${opts.map((o,i)=>`<button type="button" data-ans="${i}" ${done?'disabled':''} aria-pressed="${!!done&&done.pick===i}">${esc(o)}${done&&i===ans?' (correct)':''}</button>`).join('')}</div>${done?`<p><b>${done.pick===ans?'Right.':done.pick==null?'Marked read.':'Not quite.'}</b> ${esc(z.why)}</p>`:''}`:''}
+   <div class="row">${done?'':`<button type="button" data-readit>Mark as read</button>`}${fol?'<span class="small">You follow this brand.</span>':`<button type="button" class="ghost" data-folbrand>Follow this brand</button>`}</div>
+   ${l.caveat?`<p class="small"><b>Where sources disagree:</b> ${esc(l.caveat)}</p>`:''}<p class="small">Written by a research agent from: ${list(l.sources).map(x=>link(x.url,x.title||'source')).join(', ')}.</p>`;
+  $('#lessonMore').dataset.id=l.id;$('#lessonMore').dataset.brand=l.brand}
+$('#lessonQ').oninput=drawLesson;
+$('#lessonLog').onclick=e=>{const b=e.target.closest('[data-lesson]');if(b){S.lesson=b.dataset.lesson;drawLesson();scrollTo({top:0,behavior:'smooth'})}};
+$('#lessonMore').onclick=async e=>{const a=e.target.closest('[data-ans]'),d=e.currentTarget.dataset;if(a||e.target.closest('[data-readit]')){if(await DB.put('learned',d.id,{at:today(),pick:a?+a.dataset.ans:null}))drawLesson()}else if(e.target.closest('[data-folbrand]')){await follow(d.brand);drawLesson()}};
+$('#askBrand').onsubmit=async e=>{e.preventDefault();const n=$('#askBrandName').value.trim();if(!n)return;if(lessons().some(l=>same(l.brand,n)))return toast('That one is already in your log.');if(Object.values(DB.shared.lessonqueue).some(x=>same(x.brand,n)))return toast('Already in line.');if(await DB.queue(uid(),{brand:n.slice(0,60),added:new Date().toISOString()})){$('#askBrandName').value='';drawLesson();toast('Added to the line.')}};
+$('#queueList').onclick=async e=>{const b=e.target.closest('[data-unq]');if(b&&await DB.queue(b.dataset.unq,null))drawLesson()};
+
 // ---------- the shared selfie (memory only)
 function drawSelfie(){$$('.selfie').forEach(el=>{el.innerHTML=S.selfie?`<img src="${S.selfie.url}" alt="Your selfie"><label class="btn ghost">Change photo<input class="vh" type="file" accept="image/*" data-self></label><button type="button" class="link" data-noself>Remove</button>`:`<label class="btn">Add a selfie<input class="vh" type="file" accept="image/*" data-self></label><span class="small">Used for color, skin and hair. Never saved.</span>`})}
 document.addEventListener('change',async e=>{if(!e.target.matches('[data-self]'))return;const f=e.target.files[0];if(!f)return;try{const c=await loadPhoto(f);S.selfie={c,url:c.toDataURL('image/jpeg',.88)};S.fit=defFit();S.sampled=null;S.face=null;drawSelfie();drawMirror();drawTry();drawZones()}catch{toast('That photo couldn’t be read. Try a JPEG or PNG.')}});
@@ -245,10 +269,10 @@ Reply with only JSON: {"shape":"oval|round|square|heart|oblong","texture":"strai
   if(await DB.setDoc('hair',{shape:FACES[r.shape]?r.shape:null,texture:['straight','wavy','curly','coily'].includes(r.texture)?r.texture:h.texture||null,summary:String(r.summary||''),fits,date:today()})){S.cut=shown()[0].id;drawCuts();drawTry();drawMirror();toast(`Best match: ${CUTS.find(c=>c.id===S.cut).n}.`)}})};
 
 // ---------- start
-function all(){const b=D('basics');if(b.lean==='men'||b.lean==='women'){if(S.lean!==b.lean)S.radarLean=b.lean;S.lean=b.lean}if(b.unit)S.unit=b.unit;drawToday();drawPicks();drawCloset();drawRadar();drawFollows();drawColor();drawWheel();drawSkin();drawCuts();drawTry()}
+function all(){const b=D('basics');if(b.lean==='men'||b.lean==='women'){if(S.lean!==b.lean)S.radarLean=b.lean;S.lean=b.lean}if(b.unit)S.unit=b.unit;drawToday();drawPicks();drawCloset();drawRadar();drawFollows();drawLesson();drawColor();drawWheel();drawSkin();drawCuts();drawTry()}
 let t;const later=k=>{ // snapshots arrive in bursts; the closet list re-renders on its own
   if(k==='ai')return;$('#saveNote').textContent=DB.mode==='cloud'?'Saved privately to your account, on every device you open this from.':DB.mode==='local'?'Saved in this browser only.':DB.mode==='error'?'Saved data can’t be reached right now.':'Loading your saved data.';
-  clearTimeout(t);t=setTimeout(()=>{if(k==='closet'){drawCloset();drawPicks();drawWheel()}else if(k==='follows')drawFollows();else if(k==='looks')drawPicks();else if(document.activeElement?.closest?.('#hairQuiz'))return;else all()},60)};
+  clearTimeout(t);t=setTimeout(()=>{if(k==='closet'){drawCloset();drawPicks();drawWheel()}else if(k==='follows')drawFollows();else if(k==='looks')drawPicks();else if(k==='lessons'||k==='learned')drawLesson();else if(document.activeElement?.closest?.('#hairQuiz'))return;else all()},60)};
 let burst=null;DB.onChange(k=>{if(k==='ai')return;if(burst&&burst!==k)k='all';burst=k;setTimeout(()=>burst=null,80);later(k)});
 drawSelfie();all();route();DB.start();AI.start();
 window.claude?.hot?.snapshot?.(()=>({season:S.season,occ:S.occ,temp:S.temp,cut:S.cut,hair:S.hair,ask:$('#askText').value,clue:$('#clue').value,fol:$('#followName').value}));

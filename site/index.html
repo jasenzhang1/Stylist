@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Stylist</title>
-<meta name="claude:search" content="Stylist is a personal styling app. Pick a season and occasion for a drawn outfit with accessories, catalog a wardrobe from photos that Claude identifies, follow brands and drops, and work out your color season, skincare routine and best haircut with a try-on over your own selfie. Bold color fields and fashion-magazine lettering. Also: wardrobe tracker, virtual closet, personal color analysis, hair try-on.">
+<meta name="claude:search" content="Stylist is a personal styling app. Pick a season and occasion for a drawn outfit with accessories, catalog a wardrobe from photos that Claude identifies, follow brands and drops, read short brand history lessons, and work out your color season, skincare routine and best haircut with a try-on over your own selfie. Bold color fields and fashion-magazine lettering. Also: wardrobe tracker, virtual closet, personal color analysis, hair try-on.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <header class="top"><a class="mark" href="#today">Stylist</a>
-<nav class="scroll" aria-label="Pages"><a href="#today">Outfits</a><a href="#closet">Closet</a><a href="#radar">Radar</a><a href="#color">Color</a><a href="#skin">Skin</a><a href="#hair">Hair</a></nav></header>
+<nav class="scroll" aria-label="Pages"><a href="#today">Outfits</a><a href="#closet">Closet</a><a href="#radar">Radar</a><a href="#lessons">Lessons</a><a href="#color">Color</a><a href="#skin">Skin</a><a href="#hair">Hair</a></nav></header>
 <main>
 
 <section class="page" id="p-today">
@@ -52,6 +52,13 @@
  <div class="band"><div class="wrap two"><div><h2>Dropping soon</h2><div id="drops"></div><div id="brands"></div></div>
   <div><h2>Following</h2><p>A brand, a collab, or one exact item you’re waiting on.</p>
    <form id="follow" class="row"><input id="followName" placeholder="New Balance 1906R" aria-label="Brand or item to follow"><button>Follow</button></form><div class="chips" id="suggest"></div><div id="follows"></div></div></div></div>
+</section>
+
+<section class="page" id="p-lessons" hidden>
+ <div class="band field yellow"><div class="wrap" id="lesson"></div></div>
+ <div class="band"><div class="wrap two"><div id="lessonMore"></div><div><h2>Up next</h2><p>A new brand arrives every other morning. Ask for one and it jumps the line.</p>
+  <form id="askBrand" class="row"><input id="askBrandName" maxlength="60" placeholder="Kith, Aimé Leon Dore, Carhartt WIP" aria-label="Brand you want a lesson on"><button>Request</button></form><div id="queueList"></div></div></div></div>
+ <div class="band tint"><div class="wrap"><div class="head"><h2 id="logTitle">Lesson log</h2><input type="search" id="lessonQ" placeholder="Search lessons" aria-label="Search lessons"></div><div class="grid" id="lessonLog"></div></div></div>
 </section>
 
 <section class="page" id="p-color" hidden>

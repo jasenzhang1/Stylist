@@ -22,3 +22,8 @@ Opened from disk it still works, but saves to localStorage and has no AI.
 - Everything from Claude, the web or storage goes through `esc()` before it reaches HTML.
 - Keep ids and storage keys stable: saved closets must keep loading.
 - Say what is measured, what is Claude's opinion and what is a source's claim.
+
+## Brand lessons
+A scheduled task ("Stylist: brand lesson") runs every other morning, Los Angeles time. It writes one
+document to the artifact's shared `lessons` collection and a copy to `lessons/<id>.json` in this repo.
+Requests from the page sit in the shared `lessonqueue` collection. Shape: see `lessons/README.md`.
